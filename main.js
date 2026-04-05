@@ -1,6 +1,7 @@
 const { Command } = require('commander');
 const http = require('http');
 const fs = require('fs').promises;
+const { XMLBuilder } = require('fast-xml-parser');
 
 const program = new Command();
 
@@ -45,14 +46,29 @@ const server = http.createServer(async (req, res) => {
       filtered = filtered.filter(car => car.mpg < limit);
     }
 
-    const result = filtered.map(car => {
-      const obj = { model: car.model, mpg: car.mpg };
+    const carElements = filtered.map(car => {
+      const obj = {
+        model: car.model,
+        mpg: car.mpg
+      };
       if (showCylinders) obj.cyl = car.cyl;
       return obj;
     });
 
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(result));
+    const builder = new XMLBuilder({ 
+      format: true,
+      ignoreAttributes: false,
+      suppressEmptyNode: true
+    });
+    
+    const xml = builder.build({ 
+      cars_list: {
+        car: carElements
+      }
+    });
+
+    res.writeHead(200, { 'Content-Type': 'application/xml' });
+    res.end('<?xml version="1.0" encoding="UTF-8"?>\n' + xml);
   } catch (err) {
     if (err.code === 'ENOENT') {
       res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -64,4 +80,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(options.port, options.host);
+server.listen(options.port, options.host, () => {
+  console.log(`Server running at http://${options.host}:${options.port}/`);
+});
